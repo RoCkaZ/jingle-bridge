@@ -201,8 +201,11 @@ Before loading, the controller checks the whole file and returns a report:
 
 ## Talking to the controller
 
-The controller's web address is its IP on your network (for example `http://192.168.2.182`), or
-`http://192.168.4.1` when your phone or computer is connected to its own setup hotspot.
+The controller's web address is `http://xmas.local` or its IP on your network (for example
+`http://192.168.1.50`; check your router or the web page's Settings tab). It is
+`http://192.168.4.1` when your phone or computer is connected to its own setup hotspot. In the
+examples below, replace `192.168.1.50` with your controller's address. They work the same on
+macOS, Linux and Windows; `curl` is built into all three (on Windows 10+ as `curl.exe`).
 
 | Request | What it does |
 |---|---|
@@ -222,7 +225,7 @@ The web page offers the same thing without any commands: **Settings → Sequence
 ### PowerShell (Windows)
 
 ```powershell
-$ip = "192.168.2.182"
+$ip = "192.168.1.50"
 # Download the current show
 Invoke-RestMethod "http://$ip/api/sequence?pretty=1" | ConvertTo-Json -Depth 10 | Set-Content show.json
 # Check a file
@@ -233,12 +236,12 @@ Invoke-RestMethod -Method Post -ContentType "application/json" -InFile show.json
 
 A failed check makes `Invoke-RestMethod` throw. The report is in the error message.
 
-### curl
+### curl (macOS, Linux, Windows)
 
 ```sh
-curl -s http://192.168.2.182/api/sequence?pretty=1 -o show.json
-curl -s -X POST -H "Content-Type: application/json" --data-binary @show.json "http://192.168.2.182/api/sequence?check=1"
-curl -s -X POST -H "Content-Type: application/json" --data-binary @show.json "http://192.168.2.182/api/sequence?save=1"
+curl -s "http://192.168.1.50/api/sequence?pretty=1" -o show.json
+curl -s -X POST -H "Content-Type: application/json" --data-binary @show.json "http://192.168.1.50/api/sequence?check=1"
+curl -s -X POST -H "Content-Type: application/json" --data-binary @show.json "http://192.168.1.50/api/sequence?save=1"
 ```
 
 ### Python
@@ -255,10 +258,10 @@ def send(ip, path, data):
         return json.loads(e.read())
 
 show = json.load(open("show.json", encoding="utf-8"))
-report = send("192.168.2.182", "/api/sequence?check=1", show)
+report = send("192.168.1.50", "/api/sequence?check=1", show)
 print(report)
 if report["ok"]:
-    print(send("192.168.2.182", "/api/sequence?save=1", show))
+    print(send("192.168.1.50", "/api/sequence?save=1", show))
 ```
 
 Send one request at a time; the controller handles requests one by one.
