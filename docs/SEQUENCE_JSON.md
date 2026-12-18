@@ -291,6 +291,7 @@ See [`docs/examples/`](examples/):
 
 | File | What it shows |
 |---|---|
+| [`starter-show.json`](examples/starter-show.json) | A starting sample: a full 30-entry, ~4.5-minute Christmas show pulled from a live controller (gentle opening, lively middle, calm wind-down). |
 | [`factory.json`](examples/factory.json) | The built-in factory show: every effect once, with the default settings. |
 | [`calm-evening.json`](examples/calm-evening.json) | Slow, gentle effects only, slightly dimmer, warmer (more yellow). |
 | [`party.json`](examples/party.json) | Fast effects, repeated types with different settings, one entry disabled. |

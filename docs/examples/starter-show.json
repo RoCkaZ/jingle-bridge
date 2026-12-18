@@ -1,0 +1,397 @@
+{
+  "format": "xmas-sequence",
+  "version": 1,
+  "globalBrightness": 100,
+  "whitePercent": 50,
+  "solo": null,
+  "entries": [
+    {
+      "type": "softBreath",
+      "name": "First light",
+      "disabled": false,
+      "durationSec": 7,
+      "brightness": 60,
+      "params": {
+        "period": 4,
+        "minLevel": 3,
+        "maxLevel": 70
+      }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "First snowflakes",
+      "disabled": false,
+      "durationSec": 12,
+      "brightness": 80,
+      "params": {
+        "averageGap": 400,
+        "sparkLength": 40,
+        "sparkChance": 45,
+        "fadeDown": true,
+        "fadeDownLength": 600
+      }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Lanterns lit",
+      "disabled": false,
+      "durationSec": 9,
+      "brightness": 80,
+      "params": {
+        "stepTime": 700,
+        "pause": 450,
+        "fade": "fadeUp",
+        "fadeLength": 600
+      }
+    },
+    {
+      "type": "sparkleBursts",
+      "name": "Frost glints",
+      "disabled": false,
+      "durationSec": 8,
+      "brightness": 100,
+      "params": {
+        "baseLevel": 20,
+        "burstLength": 80,
+        "timeBetweenBursts": 1400
+      }
+    },
+    {
+      "type": "heartbeat",
+      "name": "Santa's heartbeat",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 100,
+      "params": {
+        "thumpLength": 110,
+        "gapBetweenThumps": 90,
+        "restAfterBeat": 890,
+        "fadeOutLastThump": true,
+        "fadeOutLength": 570
+      }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "Tinsel",
+      "disabled": false,
+      "durationSec": 8,
+      "brightness": 85,
+      "params": {
+        "averageGap": 150,
+        "sparkLength": 30,
+        "sparkChance": 60,
+        "fadeDown": true,
+        "fadeDownLength": 300
+      }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Sleigh bells",
+      "disabled": false,
+      "durationSec": 6,
+      "brightness": 100,
+      "params": {
+        "stepTime": 330,
+        "pause": 110,
+        "fade": "fadeDown",
+        "fadeLength": 140
+      }
+    },
+    {
+      "type": "partyStrobe",
+      "name": "Rooftop landing",
+      "disabled": false,
+      "durationSec": 3,
+      "brightness": 100,
+      "params": {
+        "blinksPerBatch": 4,
+        "blinkRate": 12,
+        "gapBetweenBatches": 150,
+        "bothColorsTogether": false,
+        "blinkLength": 40
+      }
+    },
+    {
+      "type": "fading",
+      "name": "Candle swap",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 80,
+      "params": {
+        "cycleTime": 2.5,
+        "overlap": 50,
+        "minGlow": 10,
+        "fadeOutBetweenCycles": false
+      }
+    },
+    {
+      "type": "softBreath",
+      "name": "Hearth glow",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 75,
+      "params": {
+        "period": 5.6,
+        "minLevel": 25,
+        "maxLevel": 90
+      }
+    },
+    {
+      "type": "fading",
+      "name": "Call and answer",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 85,
+      "params": {
+        "cycleTime": 2.1,
+        "overlap": -25,
+        "minGlow": 0,
+        "fadeOutBetweenCycles": true
+      }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "Snow flurry",
+      "disabled": false,
+      "durationSec": 5,
+      "brightness": 90,
+      "params": {
+        "averageGap": 60,
+        "sparkLength": 25,
+        "sparkChance": 85,
+        "fadeDown": true,
+        "fadeDownLength": 150
+      }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Bell chimes",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 90,
+      "params": {
+        "stepTime": 800,
+        "pause": 450,
+        "fade": "fadeDown",
+        "fadeLength": 700
+      }
+    },
+    {
+      "type": "fading",
+      "name": "Quick waltz",
+      "disabled": false,
+      "durationSec": 7,
+      "brightness": 100,
+      "params": {
+        "cycleTime": 0.9,
+        "overlap": 0,
+        "minGlow": 0,
+        "fadeOutBetweenCycles": true
+      }
+    },
+    {
+      "type": "alternatingFlash",
+      "name": "Gold & silver",
+      "disabled": false,
+      "durationSec": 3,
+      "brightness": 85,
+      "params": {
+        "onTime": 390,
+        "offTime": 130
+      }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Reindeer chase",
+      "disabled": false,
+      "durationSec": 4,
+      "brightness": 90,
+      "params": {
+        "stepTime": 100,
+        "pause": 70,
+        "fade": "none",
+        "fadeLength": 100
+      }
+    },
+    {
+      "type": "partyStrobe",
+      "name": "Back on the roof",
+      "disabled": false,
+      "durationSec": 4,
+      "brightness": 100,
+      "params": {
+        "blinksPerBatch": 4,
+        "blinkRate": 12,
+        "gapBetweenBatches": 150,
+        "bothColorsTogether": false,
+        "blinkLength": 40
+      }
+    },
+    {
+      "type": "steadyGlow",
+      "name": "Full blaze",
+      "disabled": false,
+      "durationSec": 2,
+      "brightness": 90,
+      "params": {}
+    },
+    {
+      "type": "heartbeat",
+      "name": "Winding down",
+      "disabled": false,
+      "durationSec": 9,
+      "brightness": 85,
+      "params": {
+        "thumpLength": 160,
+        "gapBetweenThumps": 140,
+        "restAfterBeat": 1400,
+        "fadeOutLastThump": true,
+        "fadeOutLength": 1000
+      }
+    },
+    {
+      "type": "fading",
+      "name": "Embers",
+      "disabled": false,
+      "durationSec": 11,
+      "brightness": 60,
+      "params": {
+        "cycleTime": 4,
+        "overlap": 60,
+        "minGlow": 15,
+        "fadeOutBetweenCycles": true
+      }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "Starry sky",
+      "disabled": false,
+      "durationSec": 14,
+      "brightness": 70,
+      "params": {
+        "averageGap": 250,
+        "sparkLength": 80,
+        "sparkChance": 35,
+        "fadeDown": true,
+        "fadeDownLength": 900
+      }
+    },
+    {
+      "type": "partyStrobe",
+      "name": "Far-off sleigh",
+      "disabled": false,
+      "durationSec": 6,
+      "brightness": 55,
+      "params": {
+        "blinksPerBatch": 2,
+        "blinkRate": 6,
+        "gapBetweenBatches": 800,
+        "bothColorsTogether": false,
+        "blinkLength": 50
+      }
+    },
+    {
+      "type": "fading",
+      "name": "Northern lights",
+      "disabled": false,
+      "durationSec": 14,
+      "brightness": 60,
+      "params": {
+        "cycleTime": 5,
+        "overlap": 30,
+        "minGlow": 5,
+        "fadeOutBetweenCycles": false
+      }
+    },
+    {
+      "type": "sparkleBursts",
+      "name": "Moonlit snow",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 80,
+      "params": {
+        "baseLevel": 12,
+        "burstLength": 60,
+        "timeBetweenBursts": 2400
+      }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Lullaby",
+      "disabled": false,
+      "durationSec": 12,
+      "brightness": 65,
+      "params": {
+        "stepTime": 1200,
+        "pause": 700,
+        "fade": "fadeUp",
+        "fadeLength": 1100
+      }
+    },
+    {
+      "type": "heartbeat",
+      "name": "Sleepy heartbeat",
+      "disabled": false,
+      "durationSec": 8,
+      "brightness": 65,
+      "params": {
+        "thumpLength": 200,
+        "gapBetweenThumps": 180,
+        "restAfterBeat": 2200,
+        "fadeOutLastThump": true,
+        "fadeOutLength": 1600
+      }
+    },
+    {
+      "type": "softBreath",
+      "name": "Deep sigh",
+      "disabled": false,
+      "durationSec": 14,
+      "brightness": 60,
+      "params": {
+        "period": 8,
+        "minLevel": 10,
+        "maxLevel": 100
+      }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "Silent night",
+      "disabled": false,
+      "durationSec": 12,
+      "brightness": 60,
+      "params": {
+        "averageGap": 600,
+        "sparkLength": 100,
+        "sparkChance": 40,
+        "fadeDown": true,
+        "fadeDownLength": 1500
+      }
+    },
+    {
+      "type": "fading",
+      "name": "Drifting off",
+      "disabled": false,
+      "durationSec": 9,
+      "brightness": 50,
+      "params": {
+        "cycleTime": 3.1,
+        "overlap": 50,
+        "minGlow": 0,
+        "fadeOutBetweenCycles": true
+      }
+    },
+    {
+      "type": "softBreath",
+      "name": "Goodnight",
+      "disabled": false,
+      "durationSec": 14,
+      "brightness": 50,
+      "params": {
+        "period": 5,
+        "minLevel": 5,
+        "maxLevel": 60
+      }
+    }
+  ]
+}
