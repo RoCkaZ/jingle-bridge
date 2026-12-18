@@ -4,7 +4,10 @@
 
 #include "bipolar_pwm.h"
 #include "config.h"
+#include "effect_meta.h"
 #include "esp_random.h"
+#include "hbridge.h"
+#include "sequence.h"
 #include "settings.h"
 
 namespace Effect {
@@ -15,34 +18,24 @@ constexpr float kPi = 3.14159265f;
 
 enum class Phase : uint8_t { Run, Fade };
 
-int g_index = -1;
+int g_index = -1;      // playing entry; re-found by uid after edits
+uint16_t g_uid = 0;
+int g_seenSolo = -2;
 Phase g_phase = Phase::Run;
 uint32_t g_phaseStartMs = 0;
-uint32_t g_effectStartMs = 0;
+uint32_t g_effectStartMs = 0;  // effect timeline origin
+uint32_t g_durStartMs = 0;     // play-duration origin
 float g_fade = 1.0f;
 uint32_t g_rng = 1;
 uint32_t g_nextTwinkleMs = 0;
-bool g_paused = false;
+bool g_on = true;
 float g_fadePos = 0.0f;
 uint32_t g_fadeLastMs = 0;
-// Random twinkle: when each color's current spark started (0 = none yet).
+// Random twinkle: when each color's current spark started.
 uint32_t g_sparkStartA = 0;
 uint32_t g_sparkStartB = 0;
 bool g_sparkA = false;
 bool g_sparkB = false;
-
-const char* kNames[EFFECT_COUNT] = {
-    "Steady glow",
-    "Fading",
-    "Alternating flash",
-    "Soft breath",
-    "Random twinkle",
-    "Party strobe",
-    "Cascade blink",
-    "Heartbeat",
-    "Wave sweep",
-    "Sparkle bursts",
-};
 
 float clampf(float v, float lo, float hi) {
   if (v < lo) {
@@ -65,8 +58,7 @@ float rand01() {
   return (nextRng() & 0xFFFF) / 65535.0f;
 }
 
-void setScaledDuties(float a, float b, float fade) {
-  const ShowSettings& show = Settings::showConst();
+void setScaledDuties(float a, float b, float fade, float entryBrightness) {
   // Logical colors: a = yellow, b = white (effects always speak in these terms).
   float yellow = clampf(a, 0, 100);
   float white = clampf(b, 0, 100);
@@ -74,21 +66,17 @@ void setScaledDuties(float a, float b, float fade) {
   // Global white/yellow mix. Effects that light both colors at once ask for at
   // most 50 each, so these gains turn a 30% white mix into exactly 30/70.
   // Single-color flashes ask for 100 and are capped, so they only ever dim.
-  const float w = clampf(show.whitePercent, 0, 100) / 100.0f;
+  const float w = clampf(Sequence::whitePercent(), 0, 100) / 100.0f;
   yellow = fminf(100.0f, yellow * fminf(2.0f, 2.0f * (1.0f - w)));
   white = fminf(100.0f, white * fminf(2.0f, 2.0f * w));
 
-  if (show.swapColors) {
+  if (Settings::hardwareConst().swapColors) {
     const float tmp = yellow;
     yellow = white;
     white = tmp;
   }
 
-  float local = 1.0f;
-  if (g_index >= 0 && g_index < EFFECT_COUNT) {
-    local = show.effects[g_index].localIntensity / 100.0f;
-  }
-  const float g = (show.globalBrightness / 100.0f) * local;
+  const float g = (Sequence::globalBrightness() / 100.0f) * clampf(entryBrightness, 0, 1);
   yellow *= g * fade;
   white *= g * fade;
   if (yellow + white > 100.0f) {
@@ -97,6 +85,10 @@ void setScaledDuties(float a, float b, float fade) {
     white *= s;
   }
   BipolarPwm::setDuties(yellow, white);
+}
+
+void outputOff() {
+  BipolarPwm::setDuties(0, 0);
 }
 
 // Triangle 0→1→0 over [0, T]; 0 outside.
@@ -142,30 +134,24 @@ float applyFloor(float env01, float floorPct) {
   return f + (100.0f - f) * clampf(env01, 0.0f, 1.0f);
 }
 
-int findNextAudible(int fromExclusive) {
-  for (int step = 1; step <= EFFECT_COUNT; ++step) {
-    const int i = (fromExclusive + step) % EFFECT_COUNT;
-    if (Settings::isAudible(static_cast<uint8_t>(i))) {
+int findNextPlayable(int fromExclusive) {
+  const int n = Sequence::count();
+  for (int step = 1; step <= n; ++step) {
+    const int i = ((fromExclusive + step) % n + n) % n;
+    if (Sequence::isPlayable(i)) {
       return i;
     }
   }
   return -1;
 }
 
-int findFirstAudible() {
-  for (int i = 0; i < EFFECT_COUNT; ++i) {
-    if (Settings::isAudible(static_cast<uint8_t>(i))) {
-      return i;
-    }
-  }
-  return -1;
-}
-
-void startEffect(int index) {
+void startEntry(int index) {
   g_index = index;
+  g_uid = index >= 0 ? Sequence::entry(index).uid : 0;
   g_phase = Phase::Run;
   g_fade = 1.0f;
   g_effectStartMs = millis();
+  g_durStartMs = g_effectStartMs;
   g_phaseStartMs = g_effectStartMs;
   g_nextTwinkleMs = g_effectStartMs;
   g_fadePos = 0.0f;
@@ -173,31 +159,24 @@ void startEffect(int index) {
   g_sparkA = false;
   g_sparkB = false;
   if (index >= 0) {
-    Serial.printf("Effect %d: %s\n", index, kNames[index]);
+    Serial.printf("Entry %d: %s\n", index + 1, effectMeta(Sequence::entry(index).type).name);
   }
 }
 
 void advanceFrom(int fromIndex) {
-  const int next = findNextAudible(fromIndex);
+  const int next = findNextPlayable(fromIndex);
   if (next < 0) {
     g_index = -1;
     g_phase = Phase::Run;
     g_fade = 0;
-    setScaledDuties(0, 0, 0);
+    outputOff();
     return;
   }
-
-  // Only one audible effect (or next is the same): keep running, no fade.
-  if (Settings::audibleCount() <= 1 || next == fromIndex) {
-    startEffect(next);
-    return;
-  }
-
-  startEffect(next);
+  startEntry(next);
 }
 
 void beginFadeOrContinue() {
-  const int next = findNextAudible(g_index);
+  const int next = findNextPlayable(g_index);
   if (next < 0) {
     // Nothing else to play — fade to black.
     if (g_phase != Phase::Fade) {
@@ -206,8 +185,9 @@ void beginFadeOrContinue() {
     }
     return;
   }
-  if (Settings::audibleCount() <= 1 || next == g_index) {
-    startEffect(next);
+  if (next == g_index) {
+    // Only this entry plays (Solo, or the only enabled one): keep it running smoothly.
+    g_durStartMs = millis();
     return;
   }
   if (g_phase != Phase::Fade) {
@@ -216,26 +196,62 @@ void beginFadeOrContinue() {
   }
 }
 
-void renderEffect(int index, uint32_t now, float& outA, float& outB) {
-  const EffectSettings& e = Settings::showConst().effects[index];
+// After edits the playing entry may have moved or been deleted.
+void syncIndex() {
+  if (g_index < 0) {
+    return;
+  }
+  if (g_index < Sequence::count() && Sequence::entry(g_index).uid == g_uid) {
+    return;
+  }
+  const int found = Sequence::indexOfUid(g_uid);
+  if (found >= 0) {
+    g_index = found;
+    return;
+  }
+  // Deleted: carry on with whatever now sits in its place.
+  const int from = min(g_index, static_cast<int>(Sequence::count())) - 1;
+  g_index = -1;
+  const int next = findNextPlayable(from);
+  if (next >= 0) {
+    startEntry(next);
+  }
+}
+
+void applySoloChange() {
+  const int solo = Sequence::soloIndex();
+  if (solo == g_seenSolo) {
+    return;
+  }
+  g_seenSolo = solo;
+  g_phase = Phase::Run;
+  g_fade = 1.0f;
+  if (solo >= 0 && g_index != solo) {
+    outputOff();  // brief off avoids a current spike between entries
+    startEntry(solo);
+  }
+}
+
+void renderEffect(const SeqEntry& e, uint32_t now, float& outA, float& outB) {
+  const float* p = e.p;
   const uint32_t t = now - g_effectStartMs;
   outA = 0;
   outB = 0;
 
-  switch (index) {
-    case 0: {
+  switch (e.type) {
+    case kSteadyGlow: {
       // Both colors at their full shared level; global White/Yellow mix splits it.
       outA = 50.0f;
       outB = 50.0f;
       break;
     }
-    case 1: {
-      // Fading: p0=cycle sec (in+out), p1=overlap -100..+100, p2=min glow %,
+    case kFading: {
+      // p0=cycle sec (in+out), p1=overlap -100..+100, p2=min glow %,
       // p3=fade out between cycles (1) or flow into the next cycle (0)
-      const float T = fmaxf(e.p0, 0.5f);
-      const float S = clampf(e.p1, -100.0f, 100.0f);
-      const float floorPct = clampf(e.p2, 0.0f, 90.0f);
-      const bool fadeOutBetween = e.p3 >= 0.5f;
+      const float T = fmaxf(p[0], 0.5f);
+      const float S = clampf(p[1], -100.0f, 100.0f);
+      const float floorPct = clampf(p[2], 0.0f, 90.0f);
+      const bool fadeOutBetween = p[3] >= 0.5f;
       float envA = 0.0f;
       float envB = 0.0f;
 
@@ -279,9 +295,9 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       outB = applyFloor(envB, floorPct);
       break;
     }
-    case 2: {
-      const uint32_t onMs = static_cast<uint32_t>(fmaxf(e.p0, 20));
-      const uint32_t offMs = static_cast<uint32_t>(fmaxf(e.p1, 20));
+    case kAlternatingFlash: {
+      const uint32_t onMs = static_cast<uint32_t>(fmaxf(p[0], 20));
+      const uint32_t offMs = static_cast<uint32_t>(fmaxf(p[1], 20));
       const uint32_t period = onMs + offMs;
       const uint32_t half = period * 2;
       const uint32_t m = t % half;
@@ -292,10 +308,10 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       }
       break;
     }
-    case 3: {
-      const float period = fmaxf(e.p0, 1.0f);
-      const float mn = fminf(clampf(e.p1, 0, 100), clampf(e.p2, 0, 100));
-      const float mx = fmaxf(clampf(e.p1, 0, 100), clampf(e.p2, 0, 100));
+    case kSoftBreath: {
+      const float period = fmaxf(p[0], 1.0f);
+      const float mn = fminf(clampf(p[1], 0, 100), clampf(p[2], 0, 100));
+      const float mx = fmaxf(clampf(p[1], 0, 100), clampf(p[2], 0, 100));
       const float wave =
           0.5f * (1.0f + sinf(2.0f * kPi * (t * 0.001f) / period));
       const float level = mn + (mx - mn) * wave;
@@ -303,14 +319,14 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       outB = level * 0.5f;
       break;
     }
-    case 4: {
+    case kRandomTwinkle: {
       // p0 = average gap, p1 = how long a spark stays lit, p2 = chance,
       // p3 = fade down (0/1), p4 = fade-down length
-      const uint32_t interval = static_cast<uint32_t>(fmaxf(e.p0, 40));
-      const uint32_t litMs = static_cast<uint32_t>(fmaxf(e.p1, 10));
-      const float chance = clampf(e.p2, 0, 100) / 100.0f;
+      const uint32_t interval = static_cast<uint32_t>(fmaxf(p[0], 40));
+      const uint32_t litMs = static_cast<uint32_t>(fmaxf(p[1], 10));
+      const float chance = clampf(p[2], 0, 100) / 100.0f;
       const uint32_t fadeMs =
-          e.p3 >= 0.5f ? static_cast<uint32_t>(fmaxf(e.p4, 20)) : 0;
+          p[3] >= 0.5f ? static_cast<uint32_t>(fmaxf(p[4], 20)) : 0;
       if (static_cast<int32_t>(now - g_nextTwinkleMs) >= 0) {
         g_nextTwinkleMs =
             now + interval / 2 + static_cast<uint32_t>(rand01() * interval);
@@ -336,17 +352,17 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       outB = lvB * 100.0f;
       break;
     }
-    case 5: {
-      // p0 = blinks per batch, p1 = blink Hz, p2 = gap after each batch (ms),
+    case kPartyStrobe: {
+      // p0 = blinks per batch, p1 = blinks per second, p2 = gap after each batch (ms),
       // p3 = both colors together (0/1), p4 = blink length (ms)
-      const uint32_t blinks = static_cast<uint32_t>(clampf(e.p0, 1, 12));
-      const float hz = fmaxf(e.p1, 0.5f);
-      const uint32_t gapMs = static_cast<uint32_t>(fmaxf(e.p2, 0));
-      const bool both = e.p3 >= 0.5f;
+      const uint32_t blinks = static_cast<uint32_t>(clampf(p[0], 1, 12));
+      const float hz = fmaxf(p[1], 0.5f);
+      const uint32_t gapMs = static_cast<uint32_t>(fmaxf(p[2], 0));
+      const bool both = p[3] >= 0.5f;
       const uint32_t blinkMs = static_cast<uint32_t>(fmaxf(1000.0f / hz, 20.0f));
       // Always leave some dark time between blinks so they stay separate.
       const uint32_t onMs = static_cast<uint32_t>(
-          clampf(e.p4, 10.0f, static_cast<float>(blinkMs > 15 ? blinkMs - 10 : 5)));
+          clampf(p[4], 10.0f, static_cast<float>(blinkMs > 15 ? blinkMs - 10 : 5)));
 
       const uint32_t burstMs = blinks * blinkMs;
       const uint32_t batch = burstMs + gapMs;
@@ -367,13 +383,13 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       }
       break;
     }
-    case 6: {
+    case kCascadeBlink: {
       // p0 = step, p1 = pause, p2 = fade mode (0 none, 1 up, 2 down), p3 = fade length
-      const uint32_t step = static_cast<uint32_t>(fmaxf(e.p0, 50));
-      const uint32_t pause = static_cast<uint32_t>(fmaxf(e.p1, 50));
-      const int mode = static_cast<int>(lroundf(clampf(e.p2, 0, 2)));
+      const uint32_t step = static_cast<uint32_t>(fmaxf(p[0], 50));
+      const uint32_t pause = static_cast<uint32_t>(fmaxf(p[1], 50));
+      const int mode = static_cast<int>(lroundf(clampf(p[2], 0, 2)));
       const uint32_t fadeMs = static_cast<uint32_t>(
-          clampf(e.p3, 1.0f, static_cast<float>(step)));
+          clampf(p[3], 1.0f, static_cast<float>(step)));
       const uint32_t period = step * 2 + pause;
       const uint32_t m = t % period;
       if (m < step * 2) {
@@ -392,14 +408,14 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       }
       break;
     }
-    case 7: {
+    case kHeartbeat: {
       // p0 = thump, p1 = gap, p2 = rest, p3 = fade out last thump, p4 = fade length
-      const uint32_t beat = static_cast<uint32_t>(fmaxf(e.p0, 40));
-      const uint32_t gap = static_cast<uint32_t>(fmaxf(e.p1, 40));
-      const uint32_t rest = static_cast<uint32_t>(fmaxf(e.p2, 100));
+      const uint32_t beat = static_cast<uint32_t>(fmaxf(p[0], 40));
+      const uint32_t gap = static_cast<uint32_t>(fmaxf(p[1], 40));
+      const uint32_t rest = static_cast<uint32_t>(fmaxf(p[2], 100));
       const uint32_t fadeMs =
-          e.p3 >= 0.5f
-              ? static_cast<uint32_t>(clampf(e.p4, 20.0f, static_cast<float>(rest)))
+          p[3] >= 0.5f
+              ? static_cast<uint32_t>(clampf(p[4], 20.0f, static_cast<float>(rest)))
               : 0;
       const uint32_t period = beat * 2 + gap + rest;
       const uint32_t m = t % period;
@@ -413,29 +429,10 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
       outB = 50.0f * lv;
       break;
     }
-    case 8: {
-      // Wave sweep: raised-cosine ridge slides A↔B; both stay >= minimum glow.
-      const float hz = fmaxf(e.p0, 0.05f);
-      const float sharp = clampf(e.p1, 0.0f, 100.0f) / 100.0f;
-      const float floorPct = clampf(e.p2, 0.0f, 80.0f);
-      const float phase =
-          clampf(0.5f * (1.0f + sinf(2.0f * kPi * hz * t * 0.001f)), 0.0f, 1.0f);
-      // Sharpen around the peak; clamp bases so powf never sees 0^frac edge cases.
-      const float expn = 0.5f + sharp * 2.5f;
-      const float peak = powf(fmaxf(phase, 1e-6f), expn);
-      const float other = powf(fmaxf(1.0f - phase, 1e-6f), expn);
-      const float sum = peak + other;
-      const float mixA = (sum > 1e-6f) ? (peak / sum) : 0.5f;
-      const float mixB = (sum > 1e-6f) ? (other / sum) : 0.5f;
-      const float span = 100.0f - floorPct;
-      outA = floorPct + span * mixA;
-      outB = floorPct + span * mixB;
-      break;
-    }
-    case 9: {
-      const float base = clampf(e.p0, 0, 100);
-      const uint32_t burst = static_cast<uint32_t>(fmaxf(e.p1, 40));
-      const uint32_t every = static_cast<uint32_t>(fmaxf(e.p2, burst + 50));
+    case kSparkleBursts: {
+      const float base = clampf(p[0], 0, 100);
+      const uint32_t burst = static_cast<uint32_t>(fmaxf(p[1], 40));
+      const uint32_t every = static_cast<uint32_t>(fmaxf(p[2], burst + 50));
       const uint32_t m = t % every;
       float level = base;
       if (m < burst) {
@@ -454,89 +451,81 @@ void renderEffect(int index, uint32_t now, float& outA, float& outB) {
 
 void begin() {
   g_rng = esp_random() | 1U;
-  g_paused = false;
-  startEffect(findFirstAudible());
+  g_on = true;
+  g_seenSolo = Sequence::soloIndex();
+  const int solo = Sequence::soloIndex();
+  startEntry(solo >= 0 ? solo : findNextPlayable(-1));
 }
 
-void reloadFromSettings() {
-  if (g_paused) {
+void nextMode() {
+  if (!g_on) {
+    setPower(true);
     return;
   }
-  // Cancel any in-progress playlist fade so Solo/Disable can't leave us stuck.
-  g_phase = Phase::Run;
-  g_fade = 1.0f;
-
-  const int solo = Settings::soloIndex();
-  if (solo >= 0) {
-    if (g_index != solo) {
-      setScaledDuties(0, 0, 0);  // brief off avoids current spike / brownout
-      startEffect(solo);
+  const int n = Sequence::count();
+  int next = -1;
+  for (int i = Sequence::soloIndex() + 1; i < n; ++i) {
+    if (!Sequence::entry(i).disabled) {
+      next = i;
+      break;
     }
-    return;
   }
-  if (g_index < 0 || !Settings::isAudible(static_cast<uint8_t>(g_index))) {
-    startEffect(findFirstAudible());
-  }
+  Sequence::setSolo(next);
+  syncIndex();
+  applySoloChange();
+  Serial.printf("Mode: %s %d\n", next >= 0 ? "solo entry" : "whole sequence", next + 1);
 }
 
-void setSoloMode(int id) {
-  if (id < 0 || id >= EFFECT_COUNT) {
-    Settings::clearSolo();
+void playWholeSequence() {
+  if (!g_on) {
+    setPower(true);
+  }
+  Sequence::setSolo(-1);
+  syncIndex();
+  applySoloChange();
+}
+
+void setSolo(int index) {
+  Sequence::setSolo(index);
+  syncIndex();
+  applySoloChange();
+}
+
+void setPower(bool on) {
+  if (on == g_on) {
+    return;
+  }
+  g_on = on;
+  if (!on) {
+    outputOff();
+    HBridge::disable();
+    Serial.println(F("Lights off"));
+    return;
+  }
+  HBridge::enable();
+  delayMicroseconds(1500);  // driver wake-up time
+  const int solo = Sequence::soloIndex();
+  g_seenSolo = solo;
+  if (solo >= 0) {
+    startEntry(solo);
+  } else if (g_index >= 0 && Sequence::isPlayable(g_index)) {
+    startEntry(g_index);
   } else {
-    Settings::setSolo(static_cast<uint8_t>(id));
+    startEntry(findNextPlayable(-1));
   }
-  reloadFromSettings();
+  Serial.println(F("Lights on"));
 }
 
-void skipToNext() {
-  if (g_paused) {
-    return;
-  }
-  beginFadeOrContinue();
+void togglePower() {
+  setPower(!g_on);
 }
 
-void buttonShortPress() {
-  if (g_paused) {
-    g_paused = false;
-    Serial.println(F("Show resumed"));
-    return;
-  }
-
-  const int curSolo = Settings::soloIndex();
-  if (curSolo < 0) {
-    setSoloMode(0);
-    Serial.println(F("Button: solo effect 0"));
-    return;
-  }
-  if (curSolo >= EFFECT_COUNT - 1) {
-    setSoloMode(-1);
-    Serial.println(F("Button: auto-cycle mode"));
-    return;
-  }
-  setSoloMode(curSolo + 1);
-  Serial.printf("Button: solo effect %d\n", curSolo + 1);
-}
-
-void togglePause() {
-  g_paused = !g_paused;
-  if (g_paused) {
-    setScaledDuties(0, 0, 0);
-    Serial.println(F("Show paused (LEDs off)"));
-  } else {
-    Serial.println(F("Show resumed"));
-  }
-}
-
-bool isPaused() {
-  return g_paused;
-}
-
-bool isAutoCycle() {
-  return !Settings::anySolo();
+bool isOn() {
+  return g_on;
 }
 
 int currentIndex() {
-  return g_index;
+  return g_on ? g_index : -1;
 }
 
 bool isFading() {
@@ -544,46 +533,43 @@ bool isFading() {
 }
 
 const char* currentName() {
-  if (g_paused) {
-    return "Paused";
-  }
-  if (g_index < 0 || g_index >= EFFECT_COUNT) {
+  if (!g_on) {
     return "Off";
   }
-  return kNames[g_index];
-}
-
-float fadeLevel() {
-  return g_fade;
+  if (g_index < 0 || g_index >= Sequence::count()) {
+    return "Nothing to play";
+  }
+  return effectMeta(Sequence::entry(g_index).type).name;
 }
 
 void loop() {
   const uint32_t now = millis();
 
-  if (g_paused) {
-    setScaledDuties(0, 0, 0);
+  if (!g_on) {
+    outputOff();
     return;
   }
 
+  syncIndex();
+  applySoloChange();
+
   if (g_index < 0) {
-    setScaledDuties(0, 0, 0);
-    const int first = findFirstAudible();
+    outputOff();
+    const int first = findNextPlayable(-1);
     if (first >= 0) {
-      startEffect(first);
+      startEntry(first);
     }
     return;
   }
 
-  if (!Settings::isAudible(static_cast<uint8_t>(g_index)) &&
-      g_phase != Phase::Fade) {
+  if (!Sequence::isPlayable(g_index) && g_phase != Phase::Fade) {
     beginFadeOrContinue();
   }
 
   if (g_phase == Phase::Run) {
     const uint32_t durMs =
-        static_cast<uint32_t>(Settings::showConst().effects[g_index].durationSec) *
-        1000UL;
-    if (now - g_effectStartMs >= durMs) {
+        static_cast<uint32_t>(Sequence::entry(g_index).durationSec) * 1000UL;
+    if (now - g_durStartMs >= durMs) {
       beginFadeOrContinue();
     }
   }
@@ -603,13 +589,15 @@ void loop() {
     g_fade = 1.0f;
   }
 
+  if (g_index < 0) {
+    outputOff();
+    return;
+  }
+  const SeqEntry& e = Sequence::entry(g_index);
   float a = 0;
   float b = 0;
-  if (g_index >= 0) {
-    renderEffect(g_index, now, a, b);
-  }
-  setScaledDuties(a, b, g_fade);
+  renderEffect(e, now, a, b);
+  setScaledDuties(a, b, g_fade, e.brightness / 100.0f);
 }
 
 }  // namespace Effect
-

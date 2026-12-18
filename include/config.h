@@ -36,11 +36,19 @@ static constexpr char MDNS_HOSTNAME[] = "xmas";
 static constexpr uint16_t WEB_PORT = 80;
 static constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 // Bump when shipping web/heap fixes so the UI can prove the page isn't cached.
-static constexpr char FIRMWARE_VERSION[] = "1.6.0";
+static constexpr char FIRMWARE_VERSION[] = "2.0.0";
 
-static constexpr uint8_t EFFECT_COUNT = 10;
+static constexpr uint8_t EFFECT_TYPE_COUNT = 9;
 static constexpr uint8_t EFFECT_PARAM_COUNT = 6;
 static constexpr uint32_t EFFECT_FADE_MS = 300;
 static constexpr uint16_t EFFECT_DURATION_MIN_SEC = 1;
 static constexpr uint16_t EFFECT_DURATION_MAX_SEC = 600;
-static constexpr uint16_t EFFECT_DURATION_DEFAULT_SEC = 15;
+
+// Sequence: RAM ~64 bytes per entry, saved file ~250 bytes per entry.
+static constexpr uint8_t SEQ_MAX_ENTRIES = 50;
+static constexpr uint8_t SEQ_NAME_MAX = 24;
+static constexpr uint32_t SEQ_JSON_MAX_BYTES = 32768;
+
+// Button-chosen mode is written to memory this long after the last press.
+static constexpr uint32_t MODE_PERSIST_DELAY_MS = 2000;
+static constexpr uint32_t BUTTON_DOUBLE_PRESS_MS = 400;

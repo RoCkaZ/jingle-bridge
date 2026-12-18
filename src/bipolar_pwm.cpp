@@ -58,7 +58,7 @@ static void recompute(float dutyAPercent, float dutyBPercent) {
   }
 
   const float maxDuty = static_cast<float>(constrain(
-      Settings::showConst().maxDutyPercent, MAX_DUTY_PERCENT_MIN, MAX_DUTY_PERCENT_MAX));
+      Settings::hardwareConst().maxDutyPercent, MAX_DUTY_PERCENT_MIN, MAX_DUTY_PERCENT_MAX));
   const float maxTicks = (kTicks * maxDuty) / 100.0f;
   uint32_t ticksA = static_cast<uint32_t>(lroundf((dutyAPercent / 100.0f) * maxTicks));
   uint32_t ticksB = static_cast<uint32_t>(lroundf((dutyBPercent / 100.0f) * maxTicks));

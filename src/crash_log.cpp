@@ -1,17 +1,43 @@
 #include "crash_log.h"
 
 #include <Preferences.h>
+#include <WiFi.h>
+#include <esp_attr.h>
+#include <esp_rom_sys.h>
 #include <esp_system.h>
+#include <time.h>
 
 #include "config.h"
+#include "effect_meta.h"
 
 namespace CrashLog {
 
 namespace {
 
-Preferences g_prefs;
+constexpr char kNs[] = "xmascrash2";
+constexpr uint32_t kMagic = 0x58C0FFEEu;
+
+// Survives watchdog and software restarts (not power cuts).
+struct Snapshot {
+  uint32_t magic;
+  uint32_t uptimeMs;
+  uint32_t epoch;
+  uint32_t freeHeap;
+  uint32_t maxLoopGapMs;
+  uint32_t actionMs;
+  int8_t entryNo;
+  uint8_t effectType;
+  uint8_t stage;
+  uint8_t wifiStatus;
+  uint8_t apOn;
+  uint8_t lightsOn;
+  char action[28];
+};
+RTC_NOINIT_ATTR Snapshot s_snap;
+
 Entry g_entries[kSlots] = {};
 uint8_t g_count = 0;
+uint32_t g_lastSlowMs = 0;
 
 const char* reasonText(esp_reset_reason_t rr) {
   switch (rr) {
@@ -38,6 +64,58 @@ const char* reasonText(esp_reset_reason_t rr) {
   }
 }
 
+const char* hwCodeText(uint8_t c) {
+  switch (c) {
+    case 1:
+      return "power on";
+    case 3:
+      return "software";
+    case 5:
+      return "deep sleep";
+    case 7:
+      return "timer watchdog 0";
+    case 8:
+      return "timer watchdog 1";
+    case 9:
+      return "RTC watchdog (core)";
+    case 11:
+      return "CPU timer watchdog";
+    case 12:
+      return "CPU software";
+    case 13:
+      return "CPU RTC watchdog";
+    case 14:
+      return "reset by other CPU";
+    case 15:
+      return "brownout";
+    case 16:
+      return "RTC watchdog (system)";
+    default:
+      return "other";
+  }
+}
+
+const char* stageText(uint8_t s) {
+  switch (s) {
+    case kStageBoot:
+      return "starting up";
+    case kStageButton:
+      return "reading button";
+    case kStageEffect:
+      return "drawing effect";
+    case kStageWifi:
+      return "Wi-Fi housekeeping";
+    case kStageWeb:
+      return "answering web page";
+    case kStageSequence:
+      return "saving mode";
+    case kStageIdle:
+      return "idle";
+    default:
+      return "?";
+  }
+}
+
 bool isInteresting(esp_reset_reason_t rr) {
   // Skip power-on and intentional software reboot (OTA). Keep real faults.
   return rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT ||
@@ -46,47 +124,48 @@ bool isInteresting(esp_reset_reason_t rr) {
 
 void load() {
   g_count = 0;
-  if (!g_prefs.begin("xmascrash", true)) {
+  Preferences p;
+  if (!p.begin(kNs, true)) {
     return;
   }
-  g_count = static_cast<uint8_t>(constrain(g_prefs.getUChar("n", 0), 0, kSlots));
-  for (uint8_t i = 0; i < g_count; ++i) {
-    char rk[8], fk[8], hk[8], mk[8], tk[8];
-    snprintf(rk, sizeof(rk), "r%u", i);
-    snprintf(fk, sizeof(fk), "f%u", i);
-    snprintf(hk, sizeof(hk), "h%u", i);
-    snprintf(mk, sizeof(mk), "m%u", i);
-    snprintf(tk, sizeof(tk), "t%u", i);
-    String reason = g_prefs.getString(rk, "");
-    String fw = g_prefs.getString(fk, "");
-    strncpy(g_entries[i].reason, reason.c_str(), sizeof(g_entries[i].reason) - 1);
-    strncpy(g_entries[i].fw, fw.c_str(), sizeof(g_entries[i].fw) - 1);
-    g_entries[i].freeHeap = g_prefs.getUInt(hk, 0);
-    g_entries[i].minFreeHeap = g_prefs.getUInt(mk, 0);
-    g_entries[i].millisAtBoot = g_prefs.getUInt(tk, 0);
+  const uint8_t n = static_cast<uint8_t>(constrain(p.getUChar("n", 0), 0, kSlots));
+  for (uint8_t i = 0; i < n; ++i) {
+    char k[6];
+    snprintf(k, sizeof(k), "e%u", i);
+    if (p.getBytesLength(k) == sizeof(Entry) &&
+        p.getBytes(k, &g_entries[g_count], sizeof(Entry)) == sizeof(Entry)) {
+      g_entries[g_count].reason[sizeof(g_entries[0].reason) - 1] = '\0';
+      g_entries[g_count].fw[sizeof(g_entries[0].fw) - 1] = '\0';
+      g_entries[g_count].lastAction[sizeof(g_entries[0].lastAction) - 1] = '\0';
+      ++g_count;
+    }
   }
-  g_prefs.end();
+  p.end();
 }
 
 void save() {
-  if (!g_prefs.begin("xmascrash", false)) {
+  Preferences p;
+  if (!p.begin(kNs, false)) {
     return;
   }
-  g_prefs.putUChar("n", g_count);
+  p.putUChar("n", g_count);
   for (uint8_t i = 0; i < g_count; ++i) {
-    char rk[8], fk[8], hk[8], mk[8], tk[8];
-    snprintf(rk, sizeof(rk), "r%u", i);
-    snprintf(fk, sizeof(fk), "f%u", i);
-    snprintf(hk, sizeof(hk), "h%u", i);
-    snprintf(mk, sizeof(mk), "m%u", i);
-    snprintf(tk, sizeof(tk), "t%u", i);
-    g_prefs.putString(rk, g_entries[i].reason);
-    g_prefs.putString(fk, g_entries[i].fw);
-    g_prefs.putUInt(hk, g_entries[i].freeHeap);
-    g_prefs.putUInt(mk, g_entries[i].minFreeHeap);
-    g_prefs.putUInt(tk, g_entries[i].millisAtBoot);
+    char k[6];
+    snprintf(k, sizeof(k), "e%u", i);
+    p.putBytes(k, &g_entries[i], sizeof(Entry));
   }
-  g_prefs.end();
+  p.end();
+}
+
+void appendEscaped(String& j, const char* s) {
+  for (; *s; ++s) {
+    if (*s == '"' || *s == '\\') {
+      j += '\\';
+    }
+    if (static_cast<uint8_t>(*s) >= 0x20) {
+      j += *s;
+    }
+  }
 }
 
 }  // namespace
@@ -94,50 +173,133 @@ void save() {
 void begin() {
   load();
   const esp_reset_reason_t rr = esp_reset_reason();
-  if (!isInteresting(rr)) {
-    return;
+  const bool snapValid = s_snap.magic == kMagic;
+  if (isInteresting(rr)) {
+    for (int i = static_cast<int>(kSlots) - 1; i >= 1; --i) {
+      g_entries[i] = g_entries[i - 1];
+    }
+    Entry& e = g_entries[0];
+    memset(&e, 0, sizeof(e));
+    strncpy(e.reason, reasonText(rr), sizeof(e.reason) - 1);
+    strncpy(e.fw, FIRMWARE_VERSION, sizeof(e.fw) - 1);
+    e.hwCode0 = static_cast<uint8_t>(esp_rom_get_reset_reason(0));
+    e.hwCode1 = static_cast<uint8_t>(esp_rom_get_reset_reason(1));
+    e.entryNo = 0;
+    e.effectType = 0xFF;
+    if (snapValid) {
+      e.haveSnapshot = true;
+      e.stage = s_snap.stage;
+      e.wifiStatus = s_snap.wifiStatus;
+      e.apOn = s_snap.apOn != 0;
+      e.lightsOn = s_snap.lightsOn != 0;
+      e.entryNo = s_snap.entryNo;
+      e.effectType = s_snap.effectType;
+      e.uptimeSec = s_snap.uptimeMs / 1000UL;
+      e.epoch = s_snap.epoch;
+      e.freeHeap = s_snap.freeHeap;
+      e.maxLoopGapMs = s_snap.maxLoopGapMs;
+      e.actionAgoMs = s_snap.actionMs ? s_snap.uptimeMs - s_snap.actionMs : 0;
+      memcpy(e.lastAction, s_snap.action, sizeof(e.lastAction));
+      e.lastAction[sizeof(e.lastAction) - 1] = '\0';
+    }
+    e.minFreeHeap = ESP.getMinFreeHeap();
+    if (g_count < kSlots) {
+      ++g_count;
+    }
+    save();
+    Serial.printf("CrashLog: recorded %s (hw %u/%u, stage %s, last \"%s\")\n", e.reason,
+                  e.hwCode0, e.hwCode1, stageText(e.stage), e.lastAction);
   }
-  // Newest first — shift down.
-  for (int i = static_cast<int>(kSlots) - 1; i >= 1; --i) {
-    g_entries[i] = g_entries[i - 1];
+  memset(&s_snap, 0, sizeof(s_snap));
+  s_snap.magic = kMagic;
+  s_snap.entryNo = 0;
+  s_snap.effectType = 0xFF;
+}
+
+void setStage(uint8_t stage) {
+  s_snap.stage = stage;
+}
+
+void noteAction(const char* what) {
+  strncpy(s_snap.action, what, sizeof(s_snap.action) - 1);
+  s_snap.action[sizeof(s_snap.action) - 1] = '\0';
+  s_snap.actionMs = millis();
+}
+
+void tick(int entryIndex, int effectType, bool lightsOn, uint32_t loopGapMs) {
+  const uint32_t now = millis();
+  s_snap.uptimeMs = now;
+  s_snap.entryNo = static_cast<int8_t>(entryIndex >= 0 ? entryIndex + 1 : 0);
+  s_snap.effectType = effectType >= 0 ? static_cast<uint8_t>(effectType) : 0xFF;
+  s_snap.lightsOn = lightsOn ? 1 : 0;
+  if (loopGapMs > s_snap.maxLoopGapMs) {
+    s_snap.maxLoopGapMs = loopGapMs;
   }
-  Entry& e = g_entries[0];
-  memset(&e, 0, sizeof(e));
-  strncpy(e.reason, reasonText(rr), sizeof(e.reason) - 1);
-  strncpy(e.fw, FIRMWARE_VERSION, sizeof(e.fw) - 1);
-  e.freeHeap = ESP.getFreeHeap();
-  e.minFreeHeap = ESP.getMinFreeHeap();
-  e.millisAtBoot = millis();
-  if (g_count < kSlots) {
-    ++g_count;
+  if (now - g_lastSlowMs >= 1000) {
+    g_lastSlowMs = now;
+    const time_t t = time(nullptr);
+    s_snap.epoch = t > 1700000000 ? static_cast<uint32_t>(t) : 0;
+    s_snap.freeHeap = ESP.getFreeHeap();
+    s_snap.wifiStatus = static_cast<uint8_t>(WiFi.status());
+    s_snap.apOn = (WiFi.getMode() & WIFI_AP) ? 1 : 0;
   }
+}
+
+void clear() {
+  g_count = 0;
+  memset(g_entries, 0, sizeof(g_entries));
   save();
-  Serial.printf("CrashLog: recorded %s (fw %s, heap %lu)\n", e.reason, e.fw,
-                static_cast<unsigned long>(e.freeHeap));
-}
-
-const Entry* entries() {
-  return g_entries;
-}
-
-uint8_t count() {
-  return g_count;
 }
 
 String toJson() {
   String j = "[";
   for (uint8_t i = 0; i < g_count; ++i) {
+    const Entry& e = g_entries[i];
     if (i) {
       j += ',';
     }
     j += "{\"reason\":\"";
-    j += g_entries[i].reason;
+    j += e.reason;
     j += "\",\"fw\":\"";
-    j += g_entries[i].fw;
-    j += "\",\"freeHeap\":";
-    j += String(g_entries[i].freeHeap);
-    j += ",\"minFreeHeap\":";
-    j += String(g_entries[i].minFreeHeap);
+    appendEscaped(j, e.fw);
+    j += "\",\"hw\":\"";
+    j += String(e.hwCode0);
+    j += ' ';
+    j += hwCodeText(e.hwCode0);
+    j += " / ";
+    j += String(e.hwCode1);
+    j += ' ';
+    j += hwCodeText(e.hwCode1);
+    j += "\",\"minFreeHeap\":";
+    j += String(e.minFreeHeap);
+    j += ",\"snapshot\":";
+    j += e.haveSnapshot ? "true" : "false";
+    if (e.haveSnapshot) {
+      j += ",\"stage\":\"";
+      j += stageText(e.stage);
+      j += "\",\"uptimeSec\":";
+      j += String(e.uptimeSec);
+      j += ",\"epoch\":";
+      j += String(e.epoch);
+      j += ",\"entryNo\":";
+      j += String(e.entryNo);
+      j += ",\"effect\":\"";
+      j += e.effectType < EFFECT_TYPE_COUNT ? effectMeta(e.effectType).name : "none";
+      j += "\",\"lightsOn\":";
+      j += e.lightsOn ? "true" : "false";
+      j += ",\"wifiStatus\":";
+      j += String(e.wifiStatus);
+      j += ",\"hotspotOn\":";
+      j += e.apOn ? "true" : "false";
+      j += ",\"freeHeap\":";
+      j += String(e.freeHeap);
+      j += ",\"maxLoopGapMs\":";
+      j += String(e.maxLoopGapMs);
+      j += ",\"lastAction\":\"";
+      appendEscaped(j, e.lastAction);
+      j += "\",\"lastActionAgoMs\":";
+      j += String(e.actionAgoMs);
+    }
     j += '}';
   }
   j += ']';

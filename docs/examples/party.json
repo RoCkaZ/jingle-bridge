@@ -1,0 +1,46 @@
+{
+  "format": "xmas-sequence",
+  "version": 1,
+  "globalBrightness": 100,
+  "whitePercent": 50,
+  "solo": null,
+  "entries": [
+    {
+      "type": "partyStrobe",
+      "name": "Police lights",
+      "durationSec": 12,
+      "params": { "blinksPerBatch": 4, "blinkRate": 12, "gapBetweenBatches": 150, "bothColorsTogether": false, "blinkLength": 40 }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Fast chase",
+      "durationSec": 10,
+      "params": { "stepTime": 120, "pause": 80, "fade": "none" }
+    },
+    {
+      "type": "partyStrobe",
+      "name": "Both flash",
+      "durationSec": 8,
+      "params": { "blinksPerBatch": 6, "blinkRate": 8, "gapBetweenBatches": 400, "bothColorsTogether": true, "blinkLength": 50 }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "Soft chase",
+      "durationSec": 15,
+      "params": { "stepTime": 400, "pause": 200, "fade": "fadeDown", "fadeLength": 300 }
+    },
+    {
+      "type": "sparkleBursts",
+      "name": "Bursts",
+      "durationSec": 15,
+      "params": { "baseLevel": 15, "burstLength": 100, "timeBetweenBursts": 600 }
+    },
+    {
+      "type": "alternatingFlash",
+      "name": "Too hectic (off)",
+      "disabled": true,
+      "durationSec": 10,
+      "params": { "onTime": 60, "offTime": 60 }
+    }
+  ]
+}

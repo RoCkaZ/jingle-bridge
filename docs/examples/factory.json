@@ -1,0 +1,120 @@
+{
+  "format": "xmas-sequence",
+  "version": 1,
+  "globalBrightness": 100,
+  "whitePercent": 50,
+  "solo": null,
+  "entries": [
+    {
+      "type": "steadyGlow",
+      "name": "",
+      "disabled": false,
+      "durationSec": 20,
+      "brightness": 62,
+      "params": {}
+    },
+    {
+      "type": "fading",
+      "name": "",
+      "disabled": false,
+      "durationSec": 25,
+      "brightness": 100,
+      "params": {
+        "cycleTime": 1.5,
+        "overlap": 40,
+        "minGlow": 0,
+        "fadeOutBetweenCycles": true
+      }
+    },
+    {
+      "type": "alternatingFlash",
+      "name": "",
+      "disabled": false,
+      "durationSec": 15,
+      "brightness": 100,
+      "params": {
+        "onTime": 400,
+        "offTime": 50
+      }
+    },
+    {
+      "type": "softBreath",
+      "name": "",
+      "disabled": false,
+      "durationSec": 20,
+      "brightness": 100,
+      "params": {
+        "period": 5,
+        "minLevel": 10,
+        "maxLevel": 100
+      }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "",
+      "disabled": false,
+      "durationSec": 18,
+      "brightness": 100,
+      "params": {
+        "averageGap": 180,
+        "sparkLength": 60,
+        "sparkChance": 55,
+        "fadeDown": true,
+        "fadeDownLength": 200
+      }
+    },
+    {
+      "type": "partyStrobe",
+      "name": "",
+      "disabled": false,
+      "durationSec": 10,
+      "brightness": 100,
+      "params": {
+        "blinksPerBatch": 10,
+        "blinkRate": 20,
+        "gapBetweenBatches": 0,
+        "bothColorsTogether": false,
+        "blinkLength": 60
+      }
+    },
+    {
+      "type": "cascadeBlink",
+      "name": "",
+      "disabled": false,
+      "durationSec": 16,
+      "brightness": 100,
+      "params": {
+        "stepTime": 250,
+        "pause": 500,
+        "fade": "none",
+        "fadeLength": 100
+      }
+    },
+    {
+      "type": "heartbeat",
+      "name": "",
+      "disabled": false,
+      "durationSec": 18,
+      "brightness": 100,
+      "params": {
+        "thumpLength": 120,
+        "gapBetweenThumps": 100,
+        "restAfterBeat": 700,
+        "fadeOutLastThump": false,
+        "fadeOutLength": 300
+      }
+    },
+    {
+      "type": "sparkleBursts",
+      "name": "",
+      "disabled": false,
+      "durationSec": 20,
+      "brightness": 100,
+      "params": {
+        "baseLevel": 25,
+        "burstLength": 150,
+        "timeBetweenBursts": 1200
+      }
+    }
+  ]
+}

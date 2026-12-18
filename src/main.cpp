@@ -6,11 +6,14 @@
 #include "crash_log.h"
 #include "effect.h"
 #include "hbridge.h"
+#include "sequence.h"
 #include "settings.h"
 #include "web_ui.h"
 #include "wifi_ctrl.h"
 
 namespace {
+
+uint32_t g_lastLoopMs = 0;
 
 bool waitBootApHold() {
   const uint32_t start = millis();
@@ -32,13 +35,33 @@ void pulseAll(uint8_t times) {
   }
 }
 
+void handleButton() {
+  if (Button::wasLongPress()) {
+    CrashLog::noteAction("button long");
+    WifiCtrl::buttonActivity();
+    Effect::togglePower();
+  }
+  if (Button::wasShortPress()) {
+    CrashLog::noteAction("button short");
+    WifiCtrl::buttonActivity();
+    Effect::nextMode();
+    Sequence::rememberModeSoon();
+  }
+  if (Button::wasDoublePress()) {
+    CrashLog::noteAction("button double");
+    WifiCtrl::buttonActivity();
+    Effect::playWholeSequence();
+    Sequence::rememberModeSoon();
+  }
+}
+
 }  // namespace
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(200);
   Serial.println();
-  Serial.println(F("MantasXmasLights"));
+  Serial.printf("MantasXmasLights fw %s\n", FIRMWARE_VERSION);
 
   Settings::begin();
   CrashLog::begin();
@@ -61,6 +84,7 @@ void setup() {
     delay(BOOT_AP_PAUSE_BEFORE_SHOW_MS);
   }
 
+  Sequence::begin();
   WifiCtrl::begin(wantAp);
   Effect::begin();
   WebUi::begin();
@@ -72,13 +96,21 @@ void setup() {
 }
 
 void loop() {
-  if (Button::wasLongPress()) {
-    Effect::togglePause();
-  }
-  if (Button::wasShortPress()) {
-    Effect::buttonShortPress();
-  }
+  const uint32_t now = millis();
+  const uint32_t gap = g_lastLoopMs ? now - g_lastLoopMs : 0;
+  g_lastLoopMs = now;
+  const int playing = Effect::currentIndex();
+  CrashLog::tick(playing, playing >= 0 ? Sequence::entry(playing).type : -1, Effect::isOn(), gap);
+
+  CrashLog::setStage(CrashLog::kStageButton);
+  handleButton();
+  CrashLog::setStage(CrashLog::kStageEffect);
   Effect::loop();
+  CrashLog::setStage(CrashLog::kStageWifi);
   WifiCtrl::loop();
+  CrashLog::setStage(CrashLog::kStageWeb);
   WebUi::loop();
+  CrashLog::setStage(CrashLog::kStageSequence);
+  Sequence::loop();
+  CrashLog::setStage(CrashLog::kStageIdle);
 }

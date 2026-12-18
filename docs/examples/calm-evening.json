@@ -1,0 +1,33 @@
+{
+  "format": "xmas-sequence",
+  "version": 1,
+  "globalBrightness": 70,
+  "whitePercent": 35,
+  "solo": null,
+  "entries": [
+    {
+      "type": "steadyGlow",
+      "name": "Warm glow",
+      "durationSec": 60,
+      "brightness": 60
+    },
+    {
+      "type": "fading",
+      "name": "Slow swap",
+      "durationSec": 90,
+      "params": { "cycleTime": 8, "overlap": 50, "minGlow": 10, "fadeOutBetweenCycles": false }
+    },
+    {
+      "type": "softBreath",
+      "name": "Deep breath",
+      "durationSec": 60,
+      "params": { "period": 10, "minLevel": 15, "maxLevel": 90 }
+    },
+    {
+      "type": "randomTwinkle",
+      "name": "Gentle twinkle",
+      "durationSec": 45,
+      "params": { "averageGap": 400, "sparkLength": 120, "sparkChance": 40, "fadeDown": true, "fadeDownLength": 800 }
+    }
+  ]
+}

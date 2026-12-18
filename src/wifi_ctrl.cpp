@@ -43,7 +43,7 @@ void begin(bool startAp) {
     startAccessPoint();
   } else {
     WiFi.mode(WIFI_STA);
-    Serial.println(F("Setup hotspot off (hold button at power-on to enable)"));
+    Serial.println(F("Setup hotspot off (press the button to enable)"));
   }
 
   applyStation();
@@ -51,6 +51,15 @@ void begin(bool startAp) {
 
 void noteHttpActivity() {
   g_lastHttpMs = millis();
+}
+
+void buttonActivity() {
+  if (!g_apEnabled) {
+    startAccessPoint();
+    return;
+  }
+  g_lastHttpMs = millis();
+  g_lastHadClientMs = millis();
 }
 
 void startAccessPoint() {
@@ -103,6 +112,7 @@ void loop() {
                     stationIp().c_str(),
                     WiFi.RSSI());
       startMdns();
+      configTime(0, 0, "pool.ntp.org", "time.google.com");
     } else if (millis() - g_staAttemptMs >= WIFI_CONNECT_TIMEOUT_MS) {
       g_staConnecting = false;
       Serial.println(F("Home Wi‑Fi connect timeout"));

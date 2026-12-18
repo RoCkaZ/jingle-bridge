@@ -1,0 +1,11 @@
+{
+  "format": "xmas-sequence",
+  "version": 1,
+  "solo": 1,
+  "entries": [
+    {
+      "type": "heartbeat",
+      "params": { "restAfterBeat": 1000, "fadeOutLastThump": true, "fadeOutLength": 400 }
+    }
+  ]
+}
