@@ -1,0 +1,14 @@
+---
+description: Every user-facing control must be human-readable with an explanation
+alwaysApply: true
+---
+
+# UI control explanations (Christmas lights)
+
+When adding or changing web UI or effect parameters in this project:
+
+- Every control must be understandable without a manual.
+- Prefer a short label (e.g. `Duration (seconds)`) plus a tappable `?` that expands a plain-language explanation of what the control does and how it interacts with related settings.
+- Do not add jargon (SoftAP, station, PWM, duty) in user-visible copy; use everyday words.
+- Effects UI is mobile-first: prefer full-width sliders over typing numbers. Reserve text fields for Wi‑Fi credentials and IP settings.
+- Slider min/max that users can configure must persist in flash with the rest of the show settings.
