@@ -35,6 +35,9 @@ the two LED wires, or switch on **Settings → Colors → Swap white ↔ yellow*
 - **A + B ≤ 100 %** of the period, always. If an effect asks for more, both are scaled down.
 - **Hardware brightness limit** (*Settings → Hardware brightness limit*, default 90 %) caps the
   lit share of every period. It is stored on the controller and survives firmware updates.
+- **Brightness curve** (*Settings → Brightness curve*, default 2.2) maps the final yellow and
+  white levels through `(level/100)^gamma` before PWM, so the brightness sliders feel more even.
+  `1.0` restores the straight scale. It is stored with the other hardware settings.
 - **Start-up order:** SLEEP low, then PWM set up with both outputs low, then SLEEP high, wait,
   then the lights start. The driver is never enabled while the outputs are undefined.
 - **Lights off** (long press) puts the driver to sleep (SLEEP low).

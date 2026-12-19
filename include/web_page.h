@@ -171,7 +171,7 @@ input[type=text],input[type=password],input[type=number],input[type=file],select
   </div>
   <div class="card">
     <h2>This controller’s own Wi‑Fi</h2>
-    <p class="hint">Usually off. Press the box button (or hold it while powering on) and the setup hotspot turns on. Every press keeps it on for another 10 minutes.</p>
+    <p class="hint">Usually off. Hold the box button while powering on, or press Turn hotspot on now. The hotspot switches itself off after 10 minutes with nobody connected, or after 15 minutes without anyone using this page.</p>
     <div class="status" id="ap-status">Loading…</div>
     <div class="btn-row">
       <button class="secondary" type="button" id="ap-on">Turn hotspot on now</button>
@@ -210,6 +210,15 @@ input[type=text],input[type=password],input[type=number],input[type=file],select
       <button class="danger" type="button" id="apply-max-duty">Apply hardware limit</button>
     </div>
     <div class="status" id="max-duty-status"></div>
+  </div>
+  <div class="card">
+    <h2>Brightness curve</h2>
+    <p class="hint">Makes the brightness sliders feel more even. Saved immediately and kept after a restart.</p>
+    <div id="gamma-wrap"></div>
+    <div class="btn-row">
+      <button class="primary" type="button" id="apply-gamma">Save brightness curve</button>
+    </div>
+    <div class="status" id="gamma-status"></div>
   </div>
   <div class="card">
     <h2>Slider limits</h2>
@@ -540,12 +549,13 @@ async function loadStatus(){
   $('mdns-hint').textContent = s.mdns || 'http://xmas.local/';
   let ap = s.apEnabled
     ? `Setup hotspot ON — join ${s.apSsid}, open http://${s.apIp}/\nPhones connected: ${s.apClients}`
-    : `Setup hotspot OFF — press the box button to turn it on.`;
+    : `Setup hotspot OFF — hold the box button while powering on, or use Turn hotspot on now.`;
   ap += `\nHome Wi‑Fi: ${s.staStatus}` + (s.staIp?` — http://${s.staIp}/`:'') + (s.mdns?`\nName: ${s.mdns}`:'');
   ap += `\nMemory free: ${s.freeHeap} (lowest ${s.minFreeHeap}) · last restart: ${s.resetReason} · running ${fmtUptime(s.uptimeSec)}`;
   $('ap-status').textContent = ap;
   renderCrashLog(s.crashLog||[]);
-  if(document.activeElement && !['ssid','pass','ip','gw','mask','dns'].includes(document.activeElement.id)){
+  const editingWifi = document.activeElement && ['ssid','pass','ip','gw','mask','dns'].includes(document.activeElement.id);
+  if(!editingWifi){
     $('sta-ena').checked=!!s.staEnabled; $('ssid').value=s.staSsid||'';
     $('dhcp').checked=!!s.useDhcp; $('ip').value=s.ip||''; $('gw').value=s.gateway||'';
     $('mask').value=s.subnet||''; $('dns').value=s.dns||'';
@@ -553,6 +563,7 @@ async function loadStatus(){
   }
   $('swap-colors').checked = !!s.swapColors;
   if(!$('max-duty')) renderMaxDuty(s.maxDutyPercent ?? 90);
+  if(!$('gamma')) renderGamma(s.brightnessGamma ?? 2.2);
   if(seq){
     if(s.rev !== seq.rev){ await loadSeq(); }
     seq.solo = s.soloIndex>=0 ? s.soloIndex+1 : null;
@@ -685,6 +696,13 @@ function renderMaxDuty(pct){
     min:5, max:100, step:1, value:pct});
   bindSlider($('max-duty'));
 }
+function renderGamma(v){
+  const n = Math.round(Number(v)*10)/10;
+  $('gamma-wrap').innerHTML = sliderField({id:'gamma', label:'Brightness curve', unit:'',
+    help:'Your eyes notice small changes in dim light much more than the same change near full brightness. This setting bends the brightness so moving a slider feels more even from low to high. 1.0 is the old straight scale. 2.2 is the usual starting point. Higher numbers make the low end change more gently. Full brightness stays full brightness.',
+    min:1, max:3, step:0.1, value:n, fmt:x => Number(x).toFixed(1)});
+  bindSlider($('gamma'), null, x => Number(x).toFixed(1));
+}
 $('apply-colors').onclick = async () => {
   try{ status = await post('/api/colors', {swapColors: !!$('swap-colors').checked}); setStatus('colors-status', 'Saved color settings.', 'ok'); }
   catch(e){ setStatus('colors-status', String(e.message||e), 'err'); }
@@ -694,6 +712,13 @@ $('apply-max-duty').onclick = async () => {
   if(!confirm(`Set hardware brightness limit to ${v}%?\n\nThis raises or lowers the maximum LED on-time. Higher values increase peak current and heat. Continue?`)) return;
   try{ await post('/api/max-duty', {maxDutyPercent:v}); setStatus('max-duty-status', `Saved: hardware limit ${v}%`, 'ok'); }
   catch(e){ setStatus('max-duty-status', String(e.message||e), 'err'); }
+};
+$('apply-gamma').onclick = async () => {
+  const v = Number($('gamma').value);
+  try{
+    status = await post('/api/gamma', {brightnessGamma:v});
+    setStatus('gamma-status', `Saved: brightness curve ${v.toFixed(1)}`, 'ok');
+  }catch(e){ setStatus('gamma-status', String(e.message||e), 'err'); }
 };
 function renderRanges(){
   if(!limits) return;
@@ -736,8 +761,12 @@ $('ap-on').onclick = async () => { try{ await post('/api/ap', {on:true}); await 
 $('ap-off').onclick = async () => { try{ await post('/api/ap', {on:false}); await loadStatus(); }catch(e){} };
 $('save-wifi').onclick = async () => {
   const body={staEnabled:$('sta-ena').checked, ssid:$('ssid').value, password:$('pass').value, useDhcp:$('dhcp').checked, ip:$('ip').value, gateway:$('gw').value, subnet:$('mask').value, dns:$('dns').value};
-  try{ await post('/api/wifi', body); $('pass').value=''; showToast('Network settings saved'); setTimeout(()=>loadStatus().catch(()=>{}), 1500); }
-  catch(e){ alert(String(e.message||e)); }
+  try{
+    await post('/api/wifi', body);
+    $('pass').value='';
+    showToast('Network settings saved');
+    setTimeout(()=>loadStatus().catch(()=>{}), 1500);
+  }catch(e){ alert(String(e.message||e)); }
 };
 $('upload').onclick = async () => {
   const f=$('fw').files[0]; if(!f) return alert('Choose a .bin');

@@ -127,6 +127,7 @@ String statusJson() {
   doc["whitePercent"] = Sequence::whitePercent();
   doc["maxDutyPercent"] = hw.maxDutyPercent;
   doc["swapColors"] = hw.swapColors;
+  doc["brightnessGamma"] = hw.brightnessGamma;
   doc["crashLog"] = serialized(CrashLog::toJson());
   String out;
   serializeJson(doc, out);
@@ -609,6 +610,7 @@ void handleWifiPost() {
     return;
   }
   WifiSettings& w = Settings::wifi();
+  const WifiSettings previous = w;
   if (doc["staEnabled"].is<bool>()) {
     w.staEnabled = doc["staEnabled"].as<bool>();
   }
@@ -619,17 +621,48 @@ void handleWifiPost() {
   if (doc["password"].is<const char*>() && strlen(doc["password"].as<const char*>()) > 0) {
     copyText(w.password, sizeof(w.password), doc["password"]);
   }
-  copyText(w.ip, sizeof(w.ip), doc["ip"]);
-  copyText(w.gateway, sizeof(w.gateway), doc["gateway"]);
-  copyText(w.subnet, sizeof(w.subnet), doc["subnet"]);
-  copyText(w.dns, sizeof(w.dns), doc["dns"]);
+  // Empty address fields mean "leave the saved value", so a blank form
+  // cannot wipe the fixed-IP settings or make the save look like a failure.
+  if (doc["ip"].is<const char*>() && strlen(doc["ip"].as<const char*>()) > 0) {
+    copyText(w.ip, sizeof(w.ip), doc["ip"]);
+  }
+  if (doc["gateway"].is<const char*>() && strlen(doc["gateway"].as<const char*>()) > 0) {
+    copyText(w.gateway, sizeof(w.gateway), doc["gateway"]);
+  }
+  if (doc["subnet"].is<const char*>() && strlen(doc["subnet"].as<const char*>()) > 0) {
+    copyText(w.subnet, sizeof(w.subnet), doc["subnet"]);
+  }
+  if (doc["dns"].is<const char*>() && strlen(doc["dns"].as<const char*>()) > 0) {
+    copyText(w.dns, sizeof(w.dns), doc["dns"]);
+  }
   if (!Settings::saveWifi()) {
-    sendError(500, "Failed to save settings");
+    w = previous;
+    const char* why = Settings::wifiSaveError();
+    sendError(500, (why && why[0]) ? why : "Failed to save network settings");
     return;
   }
   sendJson(statusJson());
   delay(50);
   WifiCtrl::applyStation();
+}
+
+void handleGamma() {
+  JsonDocument doc;
+  if (!parseBody(doc)) {
+    return;
+  }
+  if (!isNumber(doc["brightnessGamma"])) {
+    sendError(400, "brightnessGamma required");
+    return;
+  }
+  const float previous = Settings::hardwareConst().brightnessGamma;
+  Settings::hardware().brightnessGamma = doc["brightnessGamma"].as<float>();
+  if (!Settings::saveHardware()) {
+    Settings::hardware().brightnessGamma = previous;
+    sendError(500, "Failed to save");
+    return;
+  }
+  sendJson(statusJson());
 }
 
 void handleOtaUpload() {
@@ -705,6 +738,7 @@ void begin() {
   g_server.on("/api/limits", HTTP_POST, handleLimitsPost);
   g_server.on("/api/colors", HTTP_POST, handleColors);
   g_server.on("/api/max-duty", HTTP_POST, handleMaxDuty);
+  g_server.on("/api/gamma", HTTP_POST, handleGamma);
   g_server.on("/api/crash-log/clear", HTTP_POST, handleCrashClear);
   g_server.on("/api/ap", HTTP_POST, handleAp);
   g_server.on("/api/wifi", HTTP_POST, handleWifiPost);

@@ -15,8 +15,6 @@ void startAccessPoint();
 void stopAccessPoint();
 bool accessPointEnabled();
 void noteHttpActivity();
-// Box button: turn the setup hotspot on, or restart its switch-off timers.
-void buttonActivity();
 
 String softApIp();
 String stationIp();

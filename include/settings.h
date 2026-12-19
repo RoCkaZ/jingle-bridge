@@ -20,6 +20,9 @@ struct HardwareSettings {
   uint8_t maxDutyPercent = DEFAULT_MAX_DUTY_PERCENT;
   // When true, physical outputs for white/yellow are swapped (wiring / string order).
   bool swapColors = false;
+  // 1.0 = PWM follows the brightness numbers directly. Higher values make low
+  // slider positions dimmer so equal slider steps look more even.
+  float brightnessGamma = DEFAULT_BRIGHTNESS_GAMMA;
 };
 
 namespace Settings {
@@ -29,6 +32,7 @@ void begin();
 WifiSettings& wifi();
 const WifiSettings& wifiConst();
 bool saveWifi();
+const char* wifiSaveError();
 void loadWifi();
 
 HardwareSettings& hardware();

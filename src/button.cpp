@@ -14,6 +14,7 @@ static uint32_t s_lastEdgeMs = 0;
 static uint32_t s_pressStartMs = 0;
 static uint32_t s_lastShortMs = 0;
 static bool s_haveLastShort = false;
+static bool s_ignoreUntilRelease = false;
 
 void begin() {
   pinMode(PIN_BUTTON, INPUT_PULLUP);
@@ -24,8 +25,18 @@ void begin() {
   s_longEvent = false;
   s_longFired = false;
   s_haveLastShort = false;
+  s_ignoreUntilRelease = false;
   s_lastEdgeMs = millis();
   s_pressStartMs = s_lastEdgeMs;
+}
+
+void ignoreUntilRelease() {
+  s_ignoreUntilRelease = true;
+  s_shortEvent = false;
+  s_doubleEvent = false;
+  s_longEvent = false;
+  s_longFired = true;
+  s_haveLastShort = false;
 }
 
 static void poll() {
@@ -63,6 +74,18 @@ static void poll() {
     s_longFired = true;
     s_longEvent = true;
     s_haveLastShort = false;
+  }
+
+  if (s_ignoreUntilRelease) {
+    s_shortEvent = false;
+    s_doubleEvent = false;
+    s_longEvent = false;
+    s_longFired = true;
+    s_haveLastShort = false;
+    if (!s_stable && !s_raw) {
+      s_ignoreUntilRelease = false;
+      s_longFired = false;
+    }
   }
 }
 

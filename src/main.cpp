@@ -38,18 +38,15 @@ void pulseAll(uint8_t times) {
 void handleButton() {
   if (Button::wasLongPress()) {
     CrashLog::noteAction("button long");
-    WifiCtrl::buttonActivity();
     Effect::togglePower();
   }
   if (Button::wasShortPress()) {
     CrashLog::noteAction("button short");
-    WifiCtrl::buttonActivity();
     Effect::nextMode();
     Sequence::rememberModeSoon();
   }
   if (Button::wasDoublePress()) {
     CrashLog::noteAction("button double");
-    WifiCtrl::buttonActivity();
     Effect::playWholeSequence();
     Sequence::rememberModeSoon();
   }
@@ -88,6 +85,13 @@ void setup() {
   WifiCtrl::begin(wantAp);
   Effect::begin();
   WebUi::begin();
+
+  // Re-read the button after the boot hold so a still-held press cannot turn
+  // the lights off. Normal presses start only after the first release.
+  Button::begin();
+  if (digitalRead(PIN_BUTTON) == LOW) {
+    Button::ignoreUntilRelease();
+  }
 
   if (wantAp) {
     Serial.println(F("Join Wi‑Fi xmas.net → http://192.168.4.1/"));

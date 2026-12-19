@@ -272,7 +272,7 @@ The sequence file holds only the show. These stay on the controller and are neve
 uploading a file:
 
 - Wi‑Fi network, password and IP settings, and the setup hotspot.
-- The hardware brightness limit and the "swap colors" setting.
+- The hardware brightness limit, the brightness curve, and the "swap colors" setting.
 - The slider ranges chosen under **Settings → Slider limits**. They only limit the web-page
   sliders. Uploaded values are checked against the full ranges in this document.
 

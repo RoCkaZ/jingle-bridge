@@ -38,6 +38,7 @@ Everything about the current state. Example (abridged):
   "on": true, "playingIndex": 4, "playingUid": 10, "currentName": "Random twinkle", "fading": false,
   "soloIndex": -1, "dirty": false, "rev": 3, "entryCount": 9,
   "globalBrightness": 100, "whitePercent": 50, "maxDutyPercent": 90, "swapColors": false,
+  "brightnessGamma": 2.2,
   "crashLog": []
 }
 ```
@@ -111,7 +112,8 @@ Reply (HTTP 200 if `ok`, otherwise 422):
 | `POST /api/limits` | same shape as `GET /api/limits` (any subset), or `{"reset": true}` | Slider ranges for the web page. Returns the new limits. |
 | `POST /api/colors` | `{"swapColors": true}` | Swap the yellow and white outputs. |
 | `POST /api/max-duty` | `{"maxDutyPercent": 5–100}` | Hardware brightness limit (share of each PWM period that may be lit). Raising it increases average power. |
-| `POST /api/wifi` | `{"staEnabled", "ssid", "password"?, "useDhcp", "ip", "gateway", "subnet", "dns"}` | Home Wi‑Fi. An empty or missing password keeps the saved one. The controller reconnects right away, so its IP may change. |
+| `POST /api/gamma` | `{"brightnessGamma": 1.0–3.0}` | Brightness curve. `1.0` is a straight scale. `2.2` is the default. Higher values make the low end change more gently. |
+| `POST /api/wifi` | `{"staEnabled", "ssid", "password"?, "useDhcp", "ip", "gateway", "subnet", "dns"}` | Home Wi‑Fi. An empty or missing password keeps the saved one. The controller checks that the values were stored, then reconnects, so its IP may change. It keeps retrying until the network joins. |
 | `POST /api/ap` | `{"on": true}` or `{"on": false}` | Setup hotspot on or off now. |
 | `POST /api/crash-log/clear` | none | Clear the crash log. |
 

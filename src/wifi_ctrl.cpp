@@ -11,7 +11,9 @@ namespace WifiCtrl {
 namespace {
 
 uint32_t g_staAttemptMs = 0;
+uint32_t g_staRetryAtMs = 0;
 bool g_staConnecting = false;
+bool g_staJoined = false;
 bool g_apEnabled = false;
 uint32_t g_lastHttpMs = 0;
 uint32_t g_lastHadClientMs = 0;
@@ -29,10 +31,82 @@ void startMdns() {
   }
 }
 
+void startStationConnect() {
+  const WifiSettings& cfg = Settings::wifiConst();
+  if (!cfg.useDhcp) {
+    IPAddress ip, gateway, subnet, dns;
+    if (!parseIp(cfg.ip, ip) || !parseIp(cfg.gateway, gateway) ||
+        !parseIp(cfg.subnet, subnet) || !parseIp(cfg.dns, dns)) {
+      Serial.println(F("Invalid fixed IP settings"));
+      g_staConnecting = false;
+      g_staRetryAtMs = millis() + WIFI_RETRY_MS;
+      return;
+    }
+    if (!WiFi.config(ip, gateway, subnet, dns)) {
+      Serial.println(F("WiFi.config failed"));
+      g_staConnecting = false;
+      g_staRetryAtMs = millis() + WIFI_RETRY_MS;
+      return;
+    }
+  } else {
+    WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);
+  }
+
+  Serial.printf("Joining \"%s\" (%s)...\n",
+                cfg.ssid,
+                cfg.useDhcp ? "automatic address" : "fixed address");
+  WiFi.begin(cfg.ssid, cfg.password);
+  g_staAttemptMs = millis();
+  g_staConnecting = true;
+  g_staJoined = false;
+}
+
+void maintainStation() {
+  const WifiSettings& cfg = Settings::wifiConst();
+  if (!cfg.staEnabled || cfg.ssid[0] == '\0') {
+    return;
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!g_staJoined) {
+      g_staJoined = true;
+      g_staConnecting = false;
+      Serial.printf("Joined home Wi‑Fi  IP %s  RSSI %d\n",
+                    stationIp().c_str(),
+                    WiFi.RSSI());
+      startMdns();
+      configTime(0, 0, "pool.ntp.org", "time.google.com");
+    }
+    return;
+  }
+
+  if (g_staJoined) {
+    g_staJoined = false;
+    Serial.println(F("Home Wi‑Fi lost; will keep trying"));
+  }
+
+  const uint32_t now = millis();
+  if (g_staConnecting) {
+    if (now - g_staAttemptMs < WIFI_CONNECT_TIMEOUT_MS) {
+      return;
+    }
+    g_staConnecting = false;
+    g_staRetryAtMs = now + WIFI_RETRY_MS;
+    Serial.println(F("Home Wi‑Fi connect timeout; will keep trying"));
+    return;
+  }
+
+  if (static_cast<int32_t>(now - g_staRetryAtMs) < 0) {
+    return;
+  }
+  startStationConnect();
+}
+
 }  // namespace
 
 void begin(bool startAp) {
   WiFi.persistent(false);
+  WiFi.setAutoReconnect(true);
   g_apEnabled = false;
   g_lastHttpMs = millis();
   g_lastHadClientMs = millis();
@@ -51,15 +125,6 @@ void begin(bool startAp) {
 
 void noteHttpActivity() {
   g_lastHttpMs = millis();
-}
-
-void buttonActivity() {
-  if (!g_apEnabled) {
-    startAccessPoint();
-    return;
-  }
-  g_lastHttpMs = millis();
-  g_lastHadClientMs = millis();
 }
 
 void startAccessPoint() {
@@ -104,20 +169,7 @@ int apClientCount() {
 }
 
 void loop() {
-  if (g_staConnecting) {
-    const int st = WiFi.status();
-    if (st == WL_CONNECTED) {
-      g_staConnecting = false;
-      Serial.printf("Joined home Wi‑Fi  IP %s  RSSI %d\n",
-                    stationIp().c_str(),
-                    WiFi.RSSI());
-      startMdns();
-      configTime(0, 0, "pool.ntp.org", "time.google.com");
-    } else if (millis() - g_staAttemptMs >= WIFI_CONNECT_TIMEOUT_MS) {
-      g_staConnecting = false;
-      Serial.println(F("Home Wi‑Fi connect timeout"));
-    }
-  }
+  maintainStation();
 
   if (!g_apEnabled) {
     return;
@@ -146,6 +198,8 @@ void loop() {
 bool applyStation() {
   const WifiSettings& cfg = Settings::wifiConst();
   g_staConnecting = false;
+  g_staJoined = false;
+  g_staRetryAtMs = millis();
 
   WiFi.disconnect(false, true);
   delay(50);
@@ -155,32 +209,13 @@ bool applyStation() {
     return true;
   }
 
-  if (!cfg.useDhcp) {
-    IPAddress ip, gateway, subnet, dns;
-    if (!parseIp(cfg.ip, ip) || !parseIp(cfg.gateway, gateway) ||
-        !parseIp(cfg.subnet, subnet) || !parseIp(cfg.dns, dns)) {
-      Serial.println(F("Invalid fixed IP settings"));
-      return false;
-    }
-    if (!WiFi.config(ip, gateway, subnet, dns)) {
-      Serial.println(F("WiFi.config failed"));
-      return false;
-    }
-  } else {
-    WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);
-  }
-
-  Serial.printf("Joining \"%s\" (%s)...\n",
-                cfg.ssid,
-                cfg.useDhcp ? "automatic address" : "fixed address");
-  WiFi.begin(cfg.ssid, cfg.password);
-  g_staAttemptMs = millis();
-  g_staConnecting = true;
-  return true;
+  startStationConnect();
+  return g_staConnecting;
 }
 
 void disconnectStation() {
   g_staConnecting = false;
+  g_staJoined = false;
   WiFi.disconnect(false, true);
 }
 

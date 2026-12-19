@@ -35,8 +35,16 @@ static constexpr char MDNS_HOSTNAME[] = "xmas";
 
 static constexpr uint16_t WEB_PORT = 80;
 static constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
+// After a failed or dropped home Wi‑Fi join, wait this long before trying again.
+static constexpr uint32_t WIFI_RETRY_MS = 10000;
+
+// Brightness curve: 1.0 = straight (old behaviour), higher = gentler low end.
+static constexpr float DEFAULT_BRIGHTNESS_GAMMA = 2.2f;
+static constexpr float BRIGHTNESS_GAMMA_MIN = 1.0f;
+static constexpr float BRIGHTNESS_GAMMA_MAX = 3.0f;
+
 // Bump when shipping web/heap fixes so the UI can prove the page isn't cached.
-static constexpr char FIRMWARE_VERSION[] = "2.0.0";
+static constexpr char FIRMWARE_VERSION[] = "2.1.3";
 
 static constexpr uint8_t EFFECT_TYPE_COUNT = 9;
 static constexpr uint8_t EFFECT_PARAM_COUNT = 6;

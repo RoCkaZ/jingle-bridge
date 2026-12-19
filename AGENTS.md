@@ -13,7 +13,7 @@ Read [`README.md`](README.md) first for what the device is and how it is wired.
 | The user wants to… | Do this | Needs a build? |
 |---|---|---|
 | Change the light show (effects, order, timing, colours, brightness) | [Path A](#path-a-change-the-light-show-no-build): write a sequence JSON file and upload it | **No** |
-| Change Wi‑Fi, hardware brightness limit, colour swap, slider ranges | Web page **Settings** tab, or the [HTTP API](docs/API.md) | No |
+| Change Wi‑Fi, hardware brightness limit, brightness curve, colour swap, slider ranges | Web page **Settings** tab, or the [HTTP API](docs/API.md) | No |
 | Install a ready-made firmware version | Upload `releases/<ver>/firmware-<ver>.bin` ([§6](#6-flash-over-wi-fi-preferred)) | No |
 | Change behaviour: new effect, button logic, web page, bug fix | [Path B](#path-b-change-the-firmware): edit code, build, flash over Wi‑Fi | **Yes** |
 | Find out why it restarted or misbehaves | `GET /api/status` → `crashLog`, `resetReason`; serial console ([§8](#8-serial-console-optional)) | No |
@@ -45,10 +45,12 @@ Ask the user to make sure the lights are powered. Then find the address, in this
      · Windows: `ping -n 1 xmas.local`
 2. Ask the user for the IP. They can find it in the router's device list, or on the web page's
    **Settings** tab under "This controller's own Wi‑Fi" (it shows `Home Wi‑Fi: connected — http://<ip>/`).
-3. **Hotspot fallback:** ask the user to **press the box button once**, then connect the computer
-   to Wi‑Fi `xmas.net` with the password above. The controller is then at `192.168.4.1`. The
-   hotspot turns itself off after 10 minutes without a connected device, or 15 minutes without
-   requests. Another button press keeps it on.
+3. **Hotspot fallback:** ask the user to **hold the box button while powering the controller on**.
+   The lights blink 3 times. Then connect the computer to Wi‑Fi `xmas.net` with the password
+   above. The controller is then at `192.168.4.1`. If the controller is already on the home
+   network, the hotspot can also be turned on from the web page Settings tab (`POST /api/ap`).
+   Ordinary button presses do not start the hotspot. The hotspot turns itself off after 10 minutes
+   without a connected device, or 15 minutes without requests.
 
 Confirm with:
 
@@ -128,7 +130,7 @@ Run from the repository root:
 pio run -e beetle_esp32
 ```
 
-A good build ends with `[SUCCESS]` and prints about `RAM: 18.6%` and `Flash: 18.7%` (for 2.0.0).
+A good build ends with `[SUCCESS]` and prints about `RAM: 18.6%` and `Flash: 18.8%` (for 2.1.3).
 The file to upload is `.pio/build/beetle_esp32/firmware.bin`. There are no unit tests. The build
 plus the on-device checks in §7 are the test.
 
@@ -149,7 +151,7 @@ Alternatives: `curl -F "firmware=@.pio/build/beetle_esp32/firmware.bin" http://<
 the web page's **Settings → Update software**. `tools/ota_upload.py` needs only the Python standard
 library. With only a file argument, it defaults to the hotspot address `192.168.4.1`.
 
-Over-the-air updates keep the saved show, Wi‑Fi, hardware limit and crash log. They cannot change
+Over-the-air updates keep the saved show, Wi‑Fi, hardware limit, brightness curve and crash log. They cannot change
 the partition table (`board_build.partitions`); that needs USB.
 
 ### 6b. Flash over USB (only if Wi‑Fi flashing is impossible)
@@ -200,7 +202,7 @@ status, IP and hotspot state.
 | `src/web_ui.cpp` | HTTP routes ([docs/API.md](docs/API.md)), OTA. |
 | `include/web_page.h` | The whole web page (HTML/CSS/JS) as one C++ raw string. No build step and no external files or CDNs: the hotspot has no internet. |
 | `src/wifi_ctrl.cpp` | Home Wi‑Fi, setup hotspot and its timeouts, mDNS `xmas.local`, clock sync. |
-| `src/settings.cpp` | Wi‑Fi and hardware settings in NVS. |
+| `src/settings.cpp` | Wi‑Fi and hardware settings in NVS (including the brightness curve). |
 | `src/crash_log.cpp` | Crash log and the restart snapshot. |
 | `tools/ota_upload.py` | Over-the-air upload script. |
 
@@ -261,8 +263,9 @@ the new key then look the same.
 
 ### Change button behaviour
 `handleButton()` in `src/main.cpp` maps presses to actions; timings are in `include/config.h`.
-Every press must keep calling `WifiCtrl::buttonActivity()` (hotspot on or extended). Update the
-README button table.
+Ordinary presses must not start or restart the setup hotspot. After a power-on hold that starts
+the hotspot, ignore the button until it is released so a still-held button cannot turn the
+lights off. Update the README button table.
 
 ### Change the web page
 Edit `include/web_page.h` (HTML, CSS and JS in one raw string literal). After flashing, reload the

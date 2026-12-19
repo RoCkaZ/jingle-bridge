@@ -84,6 +84,19 @@ void setScaledDuties(float a, float b, float fade, float entryBrightness) {
     yellow *= s;
     white *= s;
   }
+
+  // Perceptual curve: the sliders stay 0–100, but the LED on-time follows
+  // (level/100)^gamma so equal slider steps look more even.
+  const float gamma = Settings::hardwareConst().brightnessGamma;
+  if (gamma > 1.001f) {
+    yellow = 100.0f * powf(clampf(yellow, 0.0f, 100.0f) / 100.0f, gamma);
+    white = 100.0f * powf(clampf(white, 0.0f, 100.0f) / 100.0f, gamma);
+    if (yellow + white > 100.0f) {
+      const float s = 100.0f / (yellow + white);
+      yellow *= s;
+      white *= s;
+    }
+  }
   BipolarPwm::setDuties(yellow, white);
 }
 
