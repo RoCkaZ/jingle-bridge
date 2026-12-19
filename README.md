@@ -12,6 +12,86 @@ button on the box.
 
 ---
 
+## Quick start
+
+This is for a controller that is already built and has its software installed. All you need is a
+phone or computer, plus the button on the box.
+
+### First setup
+
+You only do this once. It connects the controller to your home Wi‑Fi. After that, you can open its
+page from any phone or computer on your home network.
+
+1. Hold the button down while you switch the controller on. Keep holding until the lights blink.
+2. The lights blink three times, then stay dark for a few seconds, and then the light show starts.
+   You can let go of the button once the blinking starts.
+3. The three blinks mean the controller has turned on its own temporary Wi‑Fi, so your phone or
+   computer can connect to it directly.
+4. On your phone or computer, join the Wi‑Fi network **xmas.net** with the password
+   `siw-zeek-falk`. Your device may warn that this network has no internet. That's expected, so
+   stay connected.
+5. Open [http://192.168.4.1/](http://192.168.4.1/) in your browser.
+6. If the page doesn't open on a phone, turn off mobile data for a moment. Some phones send the
+   request over mobile data instead of this Wi‑Fi.
+7. Tap the **Settings** tab at the top of the page. Scroll down to **Home or office Wi‑Fi**, and
+   type in your home Wi‑Fi name and password. Leave both tick boxes ticked.
+8. Tap **Save network settings**. A green **Network settings saved** message means it worked.
+9. The controller's Wi‑Fi switches itself off after about 10 minutes with nobody connected, or 15
+   minutes with nobody using the page. If it disappears before you finish, start again from step 1.
+10. Wait about 10 seconds while the controller joins your home Wi‑Fi.
+11. Tap **Refresh**, which is next to the save button. Then scroll up a little to the grey status
+    box. When the controller is on your home Wi‑Fi, it shows **Home Wi‑Fi: connected**.
+12. Once it says connected, you can close the page. Setup is finished.
+
+From now on, join your normal home Wi‑Fi and open [http://xmas.local/](http://xmas.local/). If
+that doesn't open, use the address shown in the status box after **Home Wi‑Fi: connected**.
+
+### The button
+
+The show runs by itself, so you never have to touch the button. These are the extras it gives you:
+
+- If you **hold the button while switching the power on**, the controller turns on its own Wi‑Fi
+  again (three blinks), so you can reach it even when it isn't on your home network.
+- If you **hold the button for 2 seconds** while the show is running, all lights go off.
+- If you **press the button once** while the lights are off, the show comes back on.
+- If you **press the button briefly** while the show is running, it skips to the next effect and
+  repeats that effect until you press again. Each further press moves to the next effect. After
+  the last one, the whole show plays again.
+- If you **double-click the button**, the automatic show starts again, playing all effects in
+  order.
+
+### Changing the show by hand
+
+If you like doing things the hard way, open [http://xmas.local/](http://xmas.local/) while you're
+on your home Wi‑Fi. The **Sequence** tab lists the effects of the show in the order they play. You
+can add effects, remove them, and change how long each one lasts.
+
+Tap an effect to see its settings. When you move a slider, the lights change straight away.
+**Solo** repeats that one effect over and over, so you can fine-tune its settings while you watch.
+**Disable** skips that effect in the show until you turn it back on.
+
+When you're happy, tap **Save to memory**. If you don't, your changes are lost at the next power
+cut.
+
+### Changing the show the easy way
+
+The controller is AI-friendly, so an AI assistant can design the show for you. Use an assistant
+app that runs on your computer and can reach devices on your home network, such as Codex, Claude
+Code or Cursor. The computer must be on the same Wi‑Fi as the controller.
+
+Copy the prompt below into the assistant, and change the second paragraph to describe the show you
+want:
+
+```
+You are a Christmas light show designer. Read the project at https://github.com/RoCkaZ/jingle-bridge and follow AGENTS.md. The controller is on this home network.
+
+Create a show of about 30 effects that lasts around 5 minutes. The lights are on a house in a quiet neighbourhood: don't make the show so energetic that it annoys the neighbours, but make it cool enough to make them jealous. Keep it mostly calm with smooth transitions, with one or two big moments and a few ups and downs. Be creative.
+
+When the show is ready, upload it to the controller and save it to memory so it survives a power cut.
+```
+
+---
+
 ## Why it exists
 
 Typical 25 m outdoor LED strings come with a small plug-in controller that runs its own built-in
@@ -31,7 +111,8 @@ in parallel from **one** output and **one** clock, so they can never drift apart
   flash, soft breath, random twinkle, party strobe, cascade blink, heartbeat, sparkle bursts).
   The same type can repeat with different settings. Each entry has its own duration, brightness,
   name, *Disable* and *Solo*.
-- Global brightness and a global **White / Yellow mix**.
+- Global brightness, a global **White / Yellow mix**, and a **brightness curve** so the sliders
+  feel more even from dim to full.
 - **Phone-friendly web page:** edit the sequence live, save it to memory, download or upload it
   as a JSON file.
 - **JSON sequence files plus an HTTP API**, so a person or an AI assistant can write a whole show
@@ -138,8 +219,7 @@ enclosure use as appropriate.
 | **Short press** | Play only the **next enabled effect** in the sequence, on repeat (solo). Disabled effects are skipped. After the last one, it goes back to playing the **whole sequence**. If the lights are off, a short press turns them back on. |
 | **Double press** | Play the **whole sequence** again. |
 | **Long press (2 s)** | Lights **completely off**. Any press turns them back on. |
-| **Every press** | Also turns on the setup hotspot, or keeps it on for another 10 minutes. |
-| **Hold while plugging in** | Hotspot on from the start. The lights blink 3 times to confirm. |
+| **Hold while plugging in** | Hotspot on from the start. The lights blink 3 times, pause briefly, then the show starts by itself. You can let go at any time after the blinks; a button still held from power-on is ignored until you release it. |
 
 The mode chosen with the button is remembered by itself after about 2 seconds, and comes back
 after a power cut. "Off" is not remembered: after a power cut the lights always come back on.
@@ -148,15 +228,18 @@ after a power cut. "Off" is not remembered: after a power cut the lights always 
 
 - **On your home Wi‑Fi** (after setting it up once): open `http://xmas.local/` or the
   controller's IP address.
-- **Without home Wi‑Fi:** press the button once, join the Wi‑Fi network **`xmas.net`** (password
-  in `include/config.h`, default `siw-zeek-falk`), then open `http://192.168.4.1/`. The hotspot
-  switches itself off after 10 minutes with nobody connected, or after 15 minutes without anyone
-  using the page.
+- **Without home Wi‑Fi:** hold the box button while powering on (the lights blink 3 times), join
+  the Wi‑Fi network **`xmas.net`** (password in `include/config.h`, default `siw-zeek-falk`), then
+  open `http://192.168.4.1/`. If the controller is already on your home Wi‑Fi, you can also turn
+  the hotspot on from the **Settings** tab. The hotspot switches itself off after 10 minutes with
+  nobody connected, or after 15 minutes without anyone using the page. Ordinary button presses do
+  not turn the hotspot on.
 
 The **Sequence** tab edits the show live. Changes play immediately but are only kept after
 **Save to memory**. The **Settings** tab has the sequence file download and upload, home Wi‑Fi,
-colour swap, hardware brightness limit, slider ranges, crash log and firmware update. Every control
-has a `?` that explains it.
+colour swap, brightness curve, hardware brightness limit, slider ranges, crash log and firmware
+update. Every control has a `?` that explains it. Home Wi‑Fi settings are kept across restarts,
+and the controller keeps trying to join that network until it succeeds.
 
 ### Changing the light show (no programming)
 
